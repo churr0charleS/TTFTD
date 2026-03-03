@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TTFTD Starter</title>
+<style>
+  body { margin:0; background:#111; font-family:sans-serif; }
+  canvas { display:block; margin:auto; background:#222; }
+  #towerMenu {
+    position:absolute; top:10px; right:10px;
+    background:#333; color:white; padding:10px; display:none;
+  }
+  #towerMenu button { margin:2px; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="800" height="600"></canvas>
+
+<div id="towerMenu">
+  <div id="towerName"></div>
+  <div id="towerLevel"></div>
+  <button id="upgradeBtn">Upgrade</button>
+  <button id="sellBtn">Sell</button>
+  <button id="pathA">Path A</button>
+  <button id="pathB">Path B</button>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// Game state
+let money = 100;
+let lives = 10;
+let round = 1;
+let selectedTower = null;
+
+// Maps
+const maps = ["Abyss","Town","Void","Library","Tavern"];
+let currentMap = 0;
+
+// Towers
+class Tower {
+  constructor(x,y,name){
+    this.x=x; this.y=y; this.name=name; this.level=1;
+    this.path=null; this.cooldown=0;
+  }
+  draw(target){
+    const dx = target ? target.x-this.x : 1;
+    const dy = target ? target.y-this.y : 0;
+    const angle=Math.atan2(dy,dx);
+    ctx.save();
+    ctx.translate(this.x,this.y);
+    ctx.rotate(angle);
+    ctx.fillStyle="white";
+    ctx.fillRect(-15,0,30,40); // torso
+    ctx.beginPath();
+    ctx.arc(0,-10,15,0,Math.PI*2); // head
+    ctx.fill();
+    ctx.restore();
+    if(this.level>=10) ctx.fillStyle="yellow", ctx.fillText("!",this.x,this.y-50);
+  }
+}
+const towers = [
+  new Tower(200,300,"Trigger"),
+  new Tower(300,400,"Knight"),
+  new Tower(400,300,"Robot"),
+  new Tower(500,400,"Bomber"),
+  new Tower(600,300,"King"),
+  new Tower(150,400,"Dummy"),
+  new Tower(350,500,"Crossbow"),
+  new Tower(450,500,"Artist"),
+  new Tower(550,500,"Mimic"),
+  new Tower(650,500,"Winter"),
+  new Tower(700,300,"Chromo")
+];
+
+// Enemies
+class Enemy{
+  constructor(x,y,color,crowned){
+    this.x=x; this.y=y; this.color=color; this.crowned=crowned;
+  }
+  move(){ this.x+=1; }
+  draw(){
+    ctx.fillStyle=this.color;
+    ctx.beginPath();
+    ctx.arc(this.x,this.y,15,0,Math.PI*2);
+    ctx.fill();
+    if(this.crowned){ ctx.fillStyle="yellow"; ctx.fillRect(this.x-5,this.y-25,10,10);}
+  }
+}
+let enemies = [
+  new Enemy(0,300,"black",false),
+  new Enemy(0,350,"gold",true),
+  new Enemy(0,400,"black",false)
+];
+
+// Tower menu
+const towerMenu=document.getElementById("towerMenu");
+canvas.addEventListener("click",e=>{
+  const rect=canvas.getBoundingClientRect();
+  const mx=e.clientX-rect.left;
+  const my=e.clientY-rect.top;
+  selectedTower=null;
+  towers.forEach(t=>{
+    if(mx>=t.x-15 && mx<=t.x+15 && my>=t.y && my<=t.y+40){
+      selectedTower=t;
+      towerMenu.style.display="block";
+      document.getElementById("towerName").innerText="Name: "+t.name;
+      document.getElementById("towerLevel").innerText="Level: "+t.level;
+    }
+  });
+});
+
+document.getElementById("upgradeBtn").onclick=()=>{
+  if(selectedTower){selectedTower.level++; money-=10;}
+}
+document.getElementById("sellBtn").onclick=()=>{
+  if(selectedTower){money+=20; towers.splice(towers.indexOf(selectedTower),1); selectedTower=null; towerMenu.style.display="none";}
+}
+document.getElementById("pathA").onclick=()=>{
+  if(selectedTower) selectedTower.path="A";
+}
+document.getElementById("pathB").onclick=()=>{
+  if(selectedTower) selectedTower.path="B";
+}
+
+// Dummy ability
+function dummyAbility(){
+  towers.filter(t=>t.name==="Dummy").forEach(d=>{
+    enemies=[];
+  });
+}
+
+// Game loop
+function gameLoop(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // Draw map
+  ctx.fillStyle="#333"; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle="white"; ctx.fillText("Map: "+maps[currentMap],10,20);
+  ctx.fillText("Money: "+money+"  Lives: "+lives+"  Round: "+round,10,40);
+  
+  // Draw enemies
+  enemies.forEach(e=>{e.draw(); e.move(); if(e.x>canvas.width){lives--; dummyAbility();}});
+
+  // Draw towers
+  towers.forEach(t=>{
+    let target=enemies[0]||null;
+    t.draw(target);
+  });
+  
+  requestAnimationFrame(gameLoop);
+}
+gameLoop();
+</script>
+</body>
+</html>
